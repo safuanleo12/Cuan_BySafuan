@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GARAPAN CUAN - Aplikasi Penghasil Cuan</title>
+  <meta name="description" content="Aplikasi Manajemen Transaksi, Inventori, Buyback, Salary & Keuangan Garapan Cuan 2026" />
+  <meta name="theme-color" content="#0d6efd" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Garapan Cuan" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/favicon.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <!-- Early boot theme sync agar status bar langsung sesuai sebelum render (anti-flash) -->
+  <script>
+    (function () {
+      try {
+        var savedMode = localStorage.getItem("gc_pwa_mode");
+        var savedColor = localStorage.getItem("gc_pwa_status_color");
+        var isDark = savedMode === "dark";
+        var initialColor = isDark ? "#000000" : (/^#[0-9a-fA-F]{6}$/.test(savedColor || "") ? savedColor : "#0d6efd");
+        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+        document.documentElement.style.setProperty("--status-bar-color", initialColor);
+        document.documentElement.style.backgroundColor = isDark ? "#000000" : "#ffffff";
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", initialColor);
+      } catch (_) {}
+    })();
+  </script>
+
+  <style>
+    :root {
+      --gc-primary: #065F46;
+      --gc-accent: #10B981;
+      --gc-gold: #D97706;
+      --gc-bg: #F7F9FA;
+      --gc-text: #0F172A;
+      --gc-muted: #64748B;
+      --status-bar-color: #0d6efd;
+    }
+
+    html[data-theme="dark"] {
+      --gc-bg: #000000;
+      --gc-text: #F8FAFC;
+      --gc-muted: #94A3B8;
+      --status-bar-color: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      color: var(--gc-text);
+      transition: background-color 0.25s ease;
+    }
+
+    html[data-theme="dark"],
+    html[data-theme="dark"] body {
+      background-color: #000000;
+    }
+
+    /* Area Safe-Area Status Bar (khusus iOS Notch / Dynamic Island & edge-to-edge) */
+    #pwaStatusBarBg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: env(safe-area-inset-top, 0px);
+      background-color: var(--status-bar-color);
+      transition: background-color 0.25s ease;
+      z-index: 45;
+      pointer-events: none;
+    }
+
+    /* Container non-replaced agar top + bottom:0 selalu mengisi penuh hingga tepi paling bawah layar iOS/Android
+       (tanpa properti height yang menimpa bottom:0) */
+    #appFrameWrap {
+      position: fixed;
+      top: env(safe-area-inset-top, 0px);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    html[data-theme="dark"] #appFrameWrap {
+      background: #000000;
+    }
+
+    /* Fullscreen Live Web App Frame di dalam #appFrameWrap */
+    #gasAppFrame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #ffffff;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    html[data-theme="dark"] #gasAppFrame {
+      background: #000000;
+    }
+
+    #gasAppFrame.ready {
+      opacity: 1;
+    }
+
+    /* Splash Screen Branded */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 24px;
+      background: radial-gradient(circle at top, #ffffff 0%, #f1f5f9 100%);
+      text-align: center;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    html[data-theme="dark"] #splashScreen {
+      background: #000000;
+    }
+
+    #splashScreen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-logo {
+      width: 210px;
+      max-width: 65vw;
+      height: auto;
+      border-radius: 20px;
+      margin-bottom: 20px;
+      animation: floatPulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes floatPulse {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-4px) scale(1.015); }
+    }
+
+    .loader-bar {
+      width: 180px;
+      height: 5px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      overflow: hidden;
+      margin: 8px 0 14px;
+    }
+
+    html[data-theme="dark"] .loader-bar {
+      background: #1E293B;
+    }
+
+    .loader-bar-fill {
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gc-primary), var(--gc-accent), var(--gc-gold));
+      animation: slideLoad 1.25s ease-in-out infinite;
+    }
+
+    @keyframes slideLoad {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+
+    .splash-status {
+      font-size: 13px;
+      color: var(--gc-muted);
+      margin: 0;
+      font-weight: 500;
+    }
+
+    .splash-actions {
+      display: none;
+      margin-top: 20px;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .splash-actions.visible {
+      display: flex;
+    }
+
+    .btn {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--gc-primary), #047857);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(6, 95, 70, 0.25);
+    }
+
+    .btn-secondary {
+      background: #E2E8F0;
+      color: #1E293B;
+    }
+
+    /* Offline Overlay */
+    #offlineScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      background: var(--gc-bg);
+      text-align: center;
+    }
+
+    #offlineScreen.visible {
+      display: flex;
+    }
+
+    .offline-card {
+      background: #ffffff;
+      border: 1px solid #E2E8F0;
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    html[data-theme="dark"] .offline-card {
+      background: #111111;
+      border-color: #262626;
+    }
+
+    .offline-card img {
+      width: 140px;
+      height: auto;
+      margin-bottom: 14px;
+      border-radius: 14px;
+    }
+
+    .offline-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: var(--gc-text);
+    }
+
+    .offline-card p {
+      margin: 0 0 18px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--gc-muted);
+    }
+
+    /* Install Banner (Android / Desktop / iOS Tip) */
+    #installBanner {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      z-index: 70;
+      max-width: 440px;
+      margin: 0 auto;
+      background: #0F172A;
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.35);
+      animation: slideUp 0.3s ease;
+    }
+
+    #installBanner.visible {
+      display: flex;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .install-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .install-info img {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      flex-shrink: 0;
+      background: #ffffff;
+    }
+
+    .install-text strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+
+    .install-text span {
+      display: block;
+      font-size: 11px;
+      color: #CBD5E1;
+      line-height: 1.3;
+    }
+
+    .install-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-install {
+      background: #10B981;
+      color: #052E16;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-dismiss {
+      background: transparent;
+      color: #94A3B8;
+      border: 0;
+      font-size: 18px;
+      line-height: 1;
+      padding: 4px 6px;
+      cursor: pointer;
+    }
+
+    /* Toast Notifikasi Update */
+    #updateToast {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      background: #065F46;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(6, 95, 70, 0.35);
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #updateToast.visible {
+      display: inline-flex;
+    }
+  </style>
+</head>
+<body>
+  <!-- Latar Status Bar Dinamis (mengikuti warna tema tab di Light Mode, #000000 di Dark Mode) -->
+  <div id="pwaStatusBarBg" aria-hidden="true"></div>
+
+  <!-- Live Web App dari Google Apps Script Deployment (Otomatis selalu versi terbaru) -->
+  <div id="appFrameWrap">
+    <iframe
+      id="gasAppFrame"
+      title="Garapan Cuan Web App"
+      allow="camera; microphone; clipboard-read; clipboard-write; fullscreen; geolocation"
+      allowfullscreen
+      referrerpolicy="no-referrer-when-downgrade"
+    ></iframe>
+  </div>
+
+  <!-- Splash Screen -->
+  <div id="splashScreen" role="status" aria-live="polite">
+    <img src="./icons/logo-splash.png" alt="Logo Garapan Cuan" class="splash-logo" />
+    <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+    <p id="splashStatus" class="splash-status">Memuat versi terbaru dari server...</p>
+    <div id="splashActions" class="splash-actions">
+      <button type="button" class="btn btn-primary" onclick="loadLiveApp(true)">🔄 Muat Ulang</button>
+      <a id="directOpenLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary">↗ Buka Langsung</a>
+    </div>
+  </div>
+
+  <!-- Offline Overlay -->
+  <div id="offlineScreen" role="alert">
+    <div class="offline-card">
+      <img src="./icons/logo-splash.png" alt="Logo Garapan Cuan" />
+      <h2>Tidak Ada Koneksi Internet</h2>
+      <p>Garapan Cuan membutuhkan koneksi internet agar data transaksi dan tampilan selalu sinkron secara real-time.</p>
+      <button type="button" class="btn btn-primary" onclick="retryConnection()">🔄 Coba Hubungkan Lagi</button>
+    </div>
+  </div>
+
+  <!-- Install App Banner -->
+  <div id="installBanner">
+    <div class="install-info">
+      <img src="./icons/icon-192.png" alt="Icon" />
+      <div class="install-text">
+        <strong>Install Garapan Cuan</strong>
+        <span id="installBannerDesc">Akses lebih cepat langsung dari layar utama</span>
+      </div>
+    </div>
+    <div class="install-btns">
+      <button type="button" id="btnTriggerInstall" class="btn-install">Install</button>
+      <button type="button" id="btnDismissInstall" class="btn-dismiss" aria-label="Tutup">&times;</button>
+    </div>
+  </div>
+
+  <!-- Toast Update -->
+  <div id="updateToast">✨ Versi terbaru tersedia — menyegarkan...</div>
+
+  <script src="./config.js"></script>
+  <script>
+    (function () {
+      const cfg = window.GARAPAN_CUAN_CONFIG || {};
+      const BASE_URL = (cfg.GAS_DEPLOYMENT_URL || "").trim();
+      const LOAD_TIMEOUT = Number(cfg.LOAD_TIMEOUT_MS) || 14000;
+
+      const TAB_THEME_COLORS = {
+        DASHBOARD: "#0d6efd",
+        BUYBACK: "#198754",
+        SALARY: "#0d9488",
+        TIPS: "#fd7e14",
+        README: "#6f42c1"
+      };
+
+      const frameEl = document.getElementById("gasAppFrame");
+      const statusBarBgEl = document.getElementById("pwaStatusBarBg");
+      const splashEl = document.getElementById("splashScreen");
+      const splashStatusEl = document.getElementById("splashStatus");
+      const splashActionsEl = document.getElementById("splashActions");
+      const directOpenLink = document.getElementById("directOpenLink");
+      const offlineEl = document.getElementById("offlineScreen");
+      const installBanner = document.getElementById("installBanner");
+      const installBannerDesc = document.getElementById("installBannerDesc");
+      const btnTriggerInstall = document.getElementById("btnTriggerInstall");
+      const btnDismissInstall = document.getElementById("btnDismissInstall");
+      const updateToast = document.getElementById("updateToast");
+
+      let loadTimer = null;
+      let isLoaded = false;
+      let deferredPrompt = null;
+
+      if (directOpenLink && BASE_URL) {
+        directOpenLink.href = BASE_URL;
+      }
+
+      /**
+       * Perbarui warna area Status Bar PWA secara dinamis:
+       * - Dark Mode  : #000000 (hitam pekat)
+       * - Light Mode : mengikuti warna tema tab aktif (Dashboard/Buyback/Salary/Tips/Readme)
+       */
+      function applyStatusBarTheme(mode, tab, incomingColor) {
+        const isDark = mode === "dark";
+        const safeHex = /^#[0-9a-fA-F]{6}$/.test(incomingColor || "") ? incomingColor : null;
+        const color = isDark ? "#000000" : (safeHex || TAB_THEME_COLORS[tab] || "#0d6efd");
+
+        const pageBg = isDark ? "#000000" : "#ffffff";
+        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+        document.documentElement.style.setProperty("--status-bar-color", color);
+        document.documentElement.style.backgroundColor = pageBg;
+        document.body.style.backgroundColor = pageBg;
+        if (statusBarBgEl) {
+          statusBarBgEl.style.backgroundColor = color;
+        }
+
+        const replaceMeta = function () {
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (el) {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          });
+          const meta = document.createElement("meta");
+          meta.setAttribute("name", "theme-color");
+          meta.setAttribute("content", color);
+          document.head.appendChild(meta);
+        };
+
+        replaceMeta();
+        requestAnimationFrame(replaceMeta);
+
+        try {
+          localStorage.setItem("gc_pwa_mode", isDark ? "dark" : "light");
+          localStorage.setItem("gc_pwa_status_color", color);
+        } catch (_) {}
+      }
+
+      // Dengarkan pesan perubahan tema & tab aktif dari app.html (Google Apps Script)
+      window.addEventListener("message", function (event) {
+        if (!event || !event.data || event.data.type !== "GC_PWA_STATUS_BAR") return;
+        const origin = String(event.origin || "").toLowerCase();
+        const isTrustedOrigin =
+          origin.includes("googleusercontent.com") ||
+          origin.includes("script.google.com") ||
+          origin === window.location.origin.toLowerCase();
+        if (!isTrustedOrigin) return;
+
+        applyStatusBarTheme(event.data.mode, event.data.tab, event.data.color);
+      });
+
+      function buildLiveUrl() {
+        const sep = BASE_URL.includes("?") ? "&" : "?";
+        return BASE_URL + sep + "pwa=1&_v=" + Date.now();
+      }
+
+      window.loadLiveApp = function (forceReload) {
+        if (!BASE_URL) {
+          splashStatusEl.textContent = "URL Deployment belum diatur di config.js";
+          return;
+        }
+        if (!navigator.onLine) {
+          showOffline(true);
+          return;
+        }
+        showOffline(false);
+
+        if (forceReload) {
+          isLoaded = false;
+          frameEl.classList.remove("ready");
+          splashEl.classList.remove("hidden");
+          splashActionsEl.classList.remove("visible");
+          splashStatusEl.textContent = "Menyegarkan versi terbaru dari server...";
+        }
+
+        clearTimeout(loadTimer);
+        loadTimer = setTimeout(function () {
+          if (!isLoaded) {
+            splashStatusEl.textContent = "Koneksi agak lambat atau memerlukan izin login Google.";
+            splashActionsEl.classList.add("visible");
+          }
+        }, LOAD_TIMEOUT);
+
+        frameEl.src = buildLiveUrl();
+      };
+
+      frameEl.addEventListener("load", function () {
+        if (!frameEl.src || frameEl.src === "about:blank") return;
+        isLoaded = true;
+        clearTimeout(loadTimer);
+        frameEl.classList.add("ready");
+        setTimeout(function () {
+          splashEl.classList.add("hidden");
+        }, 200);
+        // Minta sinkronisasi tema terkini begitu frame selesai dimuat
+        try {
+          if (frameEl.contentWindow) {
+            frameEl.contentWindow.postMessage({ type: "GC_REQUEST_THEME" }, "*");
+          }
+        } catch (_) {}
+      });
+
+      function showOffline(state) {
+        if (state) {
+          offlineEl.classList.add("visible");
+        } else {
+          offlineEl.classList.remove("visible");
+        }
+      }
+
+      window.retryConnection = function () {
+        if (navigator.onLine) {
+          showOffline(false);
+          loadLiveApp(true);
+        } else {
+          const btn = offlineEl.querySelector("button");
+          if (btn) {
+            btn.textContent = "⚠️ Masih Offline — Cek Jaringan";
+            setTimeout(function () {
+              btn.textContent = "🔄 Coba Hubungkan Lagi";
+            }, 2000);
+          }
+        }
+      };
+
+      window.addEventListener("online", function () {
+        showOffline(false);
+        if (!isLoaded) {
+          loadLiveApp(true);
+        }
+      });
+
+      window.addEventListener("offline", function () {
+        showOffline(true);
+      });
+
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+      const isDismissed = localStorage.getItem("gc_install_dismissed") === "1";
+
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (!isStandalone && !isDismissed) {
+          installBannerDesc.textContent = "Pasang di layar utama — selalu update otomatis";
+          btnTriggerInstall.style.display = "inline-block";
+          installBanner.classList.add("visible");
+        }
+      });
+
+      btnTriggerInstall.addEventListener("click", async function () {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        try {
+          await deferredPrompt.userChoice;
+        } catch (_) {}
+        deferredPrompt = null;
+        installBanner.classList.remove("visible");
+      });
+
+      btnDismissInstall.addEventListener("click", function () {
+        installBanner.classList.remove("visible");
+        localStorage.setItem("gc_install_dismissed", "1");
+      });
+
+      window.addEventListener("appinstalled", function () {
+        installBanner.classList.remove("visible");
+        deferredPrompt = null;
+      });
+
+      if (isIos && !isStandalone && !isDismissed) {
+        setTimeout(function () {
+          installBannerDesc.textContent = "Tap Bagikan (↑) lalu pilih 'Tambah ke Layar Utama'";
+          btnTriggerInstall.style.display = "none";
+          installBanner.classList.add("visible");
+        }, 3500);
+      }
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js").then(function (reg) {
+            reg.update();
+            reg.addEventListener("updatefound", function () {
+              const newWorker = reg.installing;
+              if (!newWorker) return;
+              newWorker.addEventListener("statechange", function () {
+                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  updateToast.classList.add("visible");
+                  setTimeout(function () {
+                    window.location.reload();
+                  }, 1200);
+                }
+              });
+            });
+          }).catch(function (err) {
+            console.warn("SW registration skipped:", err);
+          });
+        });
+      }
+
+      loadLiveApp(false);
+    })();
+  </script>
+</body>
+</html>

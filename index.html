@@ -291,12 +291,12 @@
       color: var(--gc-muted);
     }
 
-    /* Install Banner (Android / Desktop / iOS Tip) */
+    /* Install Banner (Android / Desktop / iOS Tip) — diposisikan di atas bar tab bawah agar tidak tumpang tindih */
     #installBanner {
       position: fixed;
       left: 12px;
       right: 12px;
-      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(80px + env(safe-area-inset-bottom, 0px));
       z-index: 70;
       max-width: 440px;
       margin: 0 auto;

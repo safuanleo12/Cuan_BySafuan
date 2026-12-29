@@ -56,10 +56,13 @@
     }
 
     html, body {
+      position: relative;
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100vh;
+      height: 100lvh;
       overflow: hidden;
       background-color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
@@ -85,10 +88,10 @@
       pointer-events: none;
     }
 
-    /* Container non-replaced agar top + bottom:0 selalu mengisi penuh hingga tepi paling bawah layar iOS/Android
-       (tanpa properti height yang menimpa bottom:0) */
+    /* Container absolute (BUKAN fixed bottom:0) agar tidak terkena bug iOS WebKit Standalone
+       dimana position:fixed bottom:0 berhenti 59pt di atas dasar layar saat black-translucent aktif */
     #appFrameWrap {
-      position: fixed;
+      position: absolute;
       top: env(safe-area-inset-top, 0px);
       left: 0;
       right: 0;
@@ -467,6 +470,7 @@
         README: "#6f42c1"
       };
 
+      const frameWrapEl = document.getElementById("appFrameWrap");
       const frameEl = document.getElementById("gasAppFrame");
       const statusBarBgEl = document.getElementById("pwaStatusBarBg");
       const splashEl = document.getElementById("splashScreen");
@@ -483,6 +487,49 @@
       let loadTimer = null;
       let isLoaded = false;
       let deferredPrompt = null;
+
+      /**
+       * Perbaikan khusus iOS Standalone PWA (black-translucent + viewport-fit=cover):
+       * WebKit iOS melaporkan window.innerHeight & fixed bottom:0 lebih pendek ~59pt dari tinggi layar fisik.
+       * Fungsi ini mengukur tinggi fisik penuh layar sehingga #appFrameWrap & tab bar bawah menempel sempurna
+       * sampai dasar layar tanpa menyisakan area kosong putih di bawah.
+       */
+      function syncFullViewport() {
+        const isStandaloneMode = window.navigator.standalone === true ||
+          (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+        const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+        const topInset = statusBarBgEl ? Math.round(statusBarBgEl.getBoundingClientRect().height) : 0;
+        let fullH = window.innerHeight;
+
+        if (isStandaloneMode && isIosDevice) {
+          const isLandscape = window.innerWidth > window.innerHeight;
+          const screenPhysH = isLandscape
+            ? Math.min(window.screen.width, window.screen.height)
+            : Math.max(window.screen.width, window.screen.height);
+          if (screenPhysH > fullH) {
+            fullH = screenPhysH;
+          }
+        }
+
+        document.documentElement.style.height = fullH + "px";
+        document.body.style.height = fullH + "px";
+        if (frameWrapEl) {
+          frameWrapEl.style.top = topInset + "px";
+          frameWrapEl.style.bottom = "auto";
+          frameWrapEl.style.height = Math.max(200, fullH - topInset) + "px";
+        }
+      }
+
+      syncFullViewport();
+      window.addEventListener("resize", syncFullViewport);
+      window.addEventListener("orientationchange", function () {
+        setTimeout(syncFullViewport, 150);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncFullViewport);
+      }
 
       if (directOpenLink && BASE_URL) {
         directOpenLink.href = BASE_URL;

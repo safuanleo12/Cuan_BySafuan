@@ -4,7 +4,7 @@
  * - Request ke script.google.com / googleusercontent.com TIDAK PERNAH di-cache
  *   sehingga setiap perubahan pada Web App Google Apps Script langsung tampil otomatis!
  */
-const CACHE_NAME = "garapan-cuan-shell-v4";
+const CACHE_NAME = "garapan-cuan-shell-v5";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -50,10 +50,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Hanya tangani file dari origin GitHub Pages ini dengan strategi Network-First
+  // Hanya tangani file dari origin GitHub Pages ini dengan strategi Network-First (bypass HTTP cache untuk HTML/JS)
   if (url.origin === self.location.origin) {
+    const isCodeAsset = req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith(".js");
+    const fetchReq = isCodeAsset ? new Request(req, { cache: "no-store" }) : req;
     event.respondWith(
-      fetch(req)
+      fetch(fetchReq)
         .then((networkRes) => {
           if (networkRes && networkRes.status === 200) {
             const clone = networkRes.clone();
